@@ -1,0 +1,10 @@
+﻿{
+  "buildCommand": "npm run dataset:demo && npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/((?!api(?:/|$)|assets/|champs/|data/|.*\\.).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

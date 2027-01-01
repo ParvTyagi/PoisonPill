@@ -1,0 +1,45 @@
+{
+  "name": "poisonpill",
+  "version": "1.0.0",
+  "description": "Fearless Draft scouting for League of Legends coaches",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "dataset": "node scripts/build-dataset.ts",
+    "preview": "vite preview",
+    "verify": "node scripts/verify.ts",
+    "test": "vitest run --no-file-parallelism",
+    "test:browser": "node scripts/browser-check.mjs",
+    "dataset:demo": "node scripts/build-dataset.ts --demo"
+  },
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.2",
+    "@google/genai": "^3.12.0",
+    "@xyflow/react": "^13.1.0",
+    "csv-parse": "^7.0.3",
+    "lucide-react": "^1.97.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  }
+}

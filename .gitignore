@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+*.log
+*.zst
+*.jsonl
+*.sqlite
+*.parquet
+grid-data/
+.env
+.env.*
+!.env.example
+/public/data/pro-draft-data.json*
+!.idea/
+!.air/

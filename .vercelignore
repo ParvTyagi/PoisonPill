@@ -1,0 +1,10 @@
+﻿grid-data/
+public/data/
+dist/
+*.zst
+*.jsonl
+*.sqlite
+*.parquet
+.env*
+.idea/
+.air/
