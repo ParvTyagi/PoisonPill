@@ -22,21 +22,29 @@ export default function Copilot({
     pending.current = controller;
     loading(true);
     const allowed = callouts(snapshot);
-    let result = { brief: allowed[0], source: "Template" };
+    let result = { brief: allowed[0], source: "Template · API unavailable" };
     try {
       const res = await fetch("/api/coach-brief", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(snapshot),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(3000)]),
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(15000),
+        ]),
       });
-      if (res.ok) {
+      if (!res.ok) result.source = "Template · API " + res.status;
+      else {
         const json = await res.json();
         if (json.source === "gemini" && allowed.includes(json.brief))
           result = { brief: json.brief, source: "Gemini" };
+        else
+          result.source =
+            "Template · " + (json.reason || "Invalid API response");
       }
-    } catch {
-      /* The same two sentences also work in an offline preview. */
+    } catch (error) {
+      if (error instanceof Error && error.name === "TimeoutError")
+        result.source = "Template · API timed out";
     }
     if (!controller.signal.aborted) {
       show(result);

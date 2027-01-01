@@ -44,9 +44,14 @@ export const schema = z
 
 export async function briefFor(input: StageBrief) {
   const options = callouts(input);
-  const fallback = { brief: options[0], source: "template" };
+  const fallback = (reason: string) => ({
+    brief: options[0],
+    source: "template",
+    reason,
+  });
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return fallback;
+  if (!apiKey) return fallback("Server key missing");
+  const signal = AbortSignal.timeout(10000);
   try {
     // Only send fixed words and placeholders. No GRID records or user text.
     const samples = callouts({
@@ -58,13 +63,12 @@ export async function briefFor(input: StageBrief) {
     });
     const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
+      model: process.env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite",
       contents:
         "Choose the clearest two-sentence LoL stage instruction for a coach under time pressure. Prefer immediate action and concise language. All numbers and names are placeholders. Return the zero-based option index only. " +
         JSON.stringify(samples),
       config: {
-        abortSignal: AbortSignal.timeout(2000),
-        httpOptions: { timeout: 2000 },
+        abortSignal: signal,
         temperature: 0,
         responseMimeType: "application/json",
         responseJsonSchema: { type: "integer", enum: [0, 1, 2] },
@@ -73,10 +77,28 @@ export async function briefFor(input: StageBrief) {
     const index = JSON.parse(response.text ?? "");
     if (Number.isInteger(index) && index >= 0 && index < options.length)
       return { brief: options[index], source: "gemini" };
-  } catch {
-    /* Timeouts, quota errors and malformed responses all use local wording. */
+  } catch (error) {
+    // Never return raw SDK errors, which can contain credentials or request details.
+    const status =
+      error instanceof Error && "status" in error ? error.status : undefined;
+    if (signal.aborted || status === 504) return fallback("Gemini timed out");
+    const message = error instanceof Error ? error.message : "";
+    if (
+      /API_KEY_INVALID|API_KEY_EXPIRED|API key not valid|API key expired/i.test(
+        message,
+      )
+    )
+      return fallback("Gemini key invalid or expired");
+    if (/API_KEY_\w+_BLOCKED|key was reported as leaked/i.test(message))
+      return fallback("Gemini key blocked");
+    if (status === 429) return fallback("Gemini quota or rate limit");
+    if (status === 401 || status === 403)
+      return fallback("Gemini access denied");
+    if (status === 404) return fallback("Gemini model unavailable");
+    if (status === 400) return fallback("Gemini rejected request");
+    if (!(error instanceof SyntaxError)) return fallback("Gemini unavailable");
   }
-  return fallback;
+  return fallback("Invalid Gemini response");
 }
 
 export default async function handler(
@@ -119,5 +141,7 @@ export default async function handler(
     return send(400, { error: "Invalid JSON" });
   }
   if (!input.success) return send(400, { error: "Invalid engine snapshot" });
-  send(200, await briefFor(input.data));
+  const result = await briefFor(input.data);
+  if ("reason" in result) console.warn("Stage callout fallback", result.reason);
+  send(200, result);
 }
