@@ -1,4 +1,4 @@
-﻿{
+{
   "buildCommand": "npm run dataset:demo && npm run build",
   "outputDirectory": "dist",
   "rewrites": [
