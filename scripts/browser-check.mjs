@@ -69,6 +69,7 @@ try {
     expect(width).toBeLessThanOrEqual(0);
   }
   for (const [width, height] of [
+    [1920, 1080],
     [1440, 900],
     [390, 844],
     [1024, 768],
@@ -78,6 +79,18 @@ try {
     await expect(page.locator("button.move")).toHaveCount(5);
     await checkScores();
     await page.evaluate(() => document.fonts.ready);
+    if (width === 1920) {
+      await expect(page.locator(".trap")).toHaveText(/POISON PILL/);
+      const bottoms = await page
+        .locator(".player:last-child, button.move, .notes")
+        .evaluateAll((items) =>
+          items.map((item) => item.getBoundingClientRect().bottom),
+        );
+      console.log("1080p role, move and footer positions", bottoms);
+      expect(Math.max(...bottoms)).toBeLessThanOrEqual(height);
+      await check("draft1920");
+      continue;
+    }
     const call = button("Generate Stage Callout");
     const response = page.waitForResponse((res) =>
       res.url().endsWith("/api/coach-brief"),

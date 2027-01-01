@@ -11,6 +11,30 @@ const data: Dataset = existsSync(path)
   ? JSON.parse(readFileSync(path, "utf8"))
   : demo;
 const state = createSeries(data.teams[1].id, data.teams[2].id);
+it("distinguishes opening bans and picks and highlights the strongest future trap", () => {
+  for (const dataset of [demo, data]) {
+    const team = (name: string) =>
+      dataset.teams.find((t) => "name" in t && t.name === name);
+    const blue = team("Cloud9 Kia"),
+      red = team("T1");
+    if (!blue || !red) continue;
+    let s = createSeries(blue.id, red.id);
+    for (let turn = 0; turn <= 6; turn++) {
+      const moves = solve(s, dataset).topRecommendations;
+      if (turn === 0 || turn === 6) {
+        const deltas = moves.map((m) => m.delta.toFixed(4));
+        expect(new Set(deltas).size).toBeGreaterThanOrEqual(4);
+        expect(moves.every((m) => Math.abs(m.delta) >= 0.00005)).toBe(true);
+        const pills = moves.filter((m) => m.isPoisonPill);
+        expect(pills).toHaveLength(1);
+        expect(pills[0].bait?.benefit).toBe(
+          Math.max(...moves.map((m) => m.bait?.benefit ?? 0)),
+        );
+      }
+      s = play(s, moves[0].champion);
+    }
+  }
+});
 it("solves opening drafts in under 150 ms per call", () => {
   const times = [];
   for (let i = 0; i < 6; i++) {

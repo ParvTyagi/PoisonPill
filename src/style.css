@@ -629,9 +629,22 @@ main.wrap {
 }
 .trap {
   gap: 5px;
-  color: var(--gold);
-  font-size: 11.5px;
-  font-weight: 540;
+  color: #ffbf48;
+  background: #f59e0b17;
+  border: 1px solid #f59e0b70;
+  border-radius: 5px;
+  padding: 4px 6px;
+  justify-self: start;
+  font-size: 11px;
+  font-weight: 750;
+}
+.trap span {
+  font-weight: 500;
+}
+@media (max-width: 1350px) {
+  .trap span {
+    display: none;
+  }
 }
 .trap svg {
   flex-shrink: 0;
@@ -1245,6 +1258,25 @@ header {
 }
 @media (min-width: 961px) {
   .draft .stage {
-    height: clamp(628px, calc(100dvh - 269px), 930px);
+    height: clamp(610px, calc(100dvh - 301px), 898px);
+    grid-template-rows: minmax(290px, 1fr) auto;
+  }
+  .rail .teamhead {
+    min-height: 76px;
+  }
+  .rail .bans {
+    padding-block: 14px 16px;
+  }
+  .rail .captions {
+    padding-top: 16px;
+  }
+  .gridbox {
+    padding-block: 12px 9px;
+  }
+  .tools {
+    margin-block: 10px;
+  }
+  .champgrid {
+    row-gap: 9px;
   }
 }

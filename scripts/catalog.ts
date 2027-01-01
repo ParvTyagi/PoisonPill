@@ -118,7 +118,16 @@ const pools = [
 export function demo() {
   let seed = 73;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const clubs = ["Frost", "Rush", "Nova", "Echo", "Atlas", "Orbit"];
+  // Names only, in role order. All demo picks and outcomes are synthetic.
+  const starters: Record<string, string[]> = {
+    T1: ["Doran", "Oner", "Faker", "Gumayusi", "Keria"],
+    "G2 Esports": ["BrokenBlade", "SkewMond", "Caps", "Hans Sama", "Labrov"],
+    "Gen.G Esports": ["Kiin", "Canyon", "Chovy", "Ruler", "Duro"],
+    "Dplus KIA": ["Siwoo", "Lucid", "ShowMaker", "Aiming", "BeryL"],
+    "Karmine Corp": ["Canna", "Yike", "Vladi", "Caliste", "Busio"],
+    "Cloud9 Kia": ["Thanatos", "Blaber", "APA", "Zven", "Vulcan"],
+  };
+  const clubs = Object.keys(starters);
   return Array.from({ length: 30 }, (_, i) => {
     const ids = [clubs[i % 6], clubs[(i + 1 + Math.floor(i / 6)) % 6]];
     const available = pools.map((p) => [...p]);
@@ -134,7 +143,7 @@ export function demo() {
         side: (j + number) % 2 ? "blue" : "red",
         players: roles.map((role, k) => ({
           id: id + k,
-          name: id + " " + role,
+          name: starters[id][k],
           role,
           champion: draw(available[k]),
         })),

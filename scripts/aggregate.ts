@@ -149,7 +149,8 @@ export function aggregate(input: Series[]) {
       );
       missingBans += Math.max(0, 10 - bans.size);
       for (const ban of bans) champ(ban).bans++;
-      for (const team of game.teams) {
+      const names = seriesRow.teams?.split(/\s+vs\s+/i) ?? [];
+      for (const [index, team] of game.teams.entries()) {
         const won = team.id === game.winner;
         const club = get(teams, team.id, () => ({
           name: team.name,
@@ -158,7 +159,12 @@ export function aggregate(input: Series[]) {
           games: 0,
           wins: 0,
         }));
-        club.name = team.name || team.id;
+        const opponent = game.teams[1 - index].name?.trim();
+        const csvName = names.includes(opponent)
+          ? names.find((name) => name !== opponent)
+          : names[index];
+        club.name =
+          team.name?.trim() || club.name?.trim() || csvName || team.id;
         club.series.add(seriesRow.id);
         club.games++;
         club.wins += Number(won);
@@ -169,7 +175,7 @@ export function aggregate(input: Series[]) {
             roles: {},
             pool: new Map(),
           }));
-          player.name = p.name || p.id;
+          player.name = p.name?.trim() || player.name?.trim() || p.id;
           const role = p.role!;
           increment(player.roles, role);
           record(get(player.pool, p.champion, stats), won, role);

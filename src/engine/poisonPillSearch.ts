@@ -97,6 +97,14 @@ export function solve(state: FearlessState, data: Dataset, review = false) {
     });
   }
   const pools = { blue: expand(graph.blue), red: expand(graph.red) };
+  const comfort = (team: Graph) => {
+    const best = new Map<string, number>();
+    for (const pool of team)
+      for (const e of pool.edges)
+        best.set(e.name, Math.max(best.get(e.name) ?? 0, e.weight - 0.5));
+    return best;
+  };
+  const priority = { blue: comfort(graph.blue), red: comfort(graph.red) };
   const root = opening(state.currentGame, new Set(state.lockedChampions));
   let pick = 0,
     ban = 0;
@@ -182,8 +190,15 @@ export function solve(state: FearlessState, data: Dataset, review = false) {
   }
   function probability(b: Board) {
     let diff = 0;
-    for (const m of b.moves)
+    for (const [i, m] of b.moves.entries()) {
       if (m.action === "pick") diff += sign(m.side) * m.weight;
+      // A contested pick secures our comfort and denies theirs. A ban
+      // costs both sides. Discount priority as the draft fills up.
+      const own = priority[m.side].get(m.champion) ?? 0;
+      const denial = priority[opposite(m.side)].get(m.champion) ?? 0;
+      const value = denial + (m.action === "pick" ? own : -own);
+      diff += sign(m.side) * 0.25 * (1 - i / turnOrder.length) * value;
+    }
     return 1 / (1 + Math.exp(-1.6 * diff));
   }
   // After the explicit beam, let both teams optimize the next game's
@@ -271,7 +286,6 @@ export function solve(state: FearlessState, data: Dataset, review = false) {
     return { immediate, future, score: immediate + future, games, draft };
   }
   const actor = turnOrder[state.turn]?.side ?? "blue";
-  const baseline = project(complete(clone(root)));
   const nodes: Node[] = [],
     edges: FlowEdge[] = [];
   let row = 0;
@@ -325,6 +339,7 @@ export function solve(state: FearlessState, data: Dataset, review = false) {
   // replacement. Report a bait only when the lockout hurts them later.
   function trap(line: Line) {
     if (state.currentGame === 5) return null;
+    let strongest = null;
     const enemy = opposite(actor);
     const draft = line.draft;
     for (let i = state.turn + 1; i < 20; i++) {
@@ -349,8 +364,12 @@ export function solve(state: FearlessState, data: Dataset, review = false) {
             : g.blueCollapse - saved.games[j].blueCollapse) > 0 &&
           sign(actor) * (g.blueWinRate - saved.games[j].blueWinRate) > 0,
       );
-      if (cliff && benefit > 0 && sign(actor) * (line.score - saved.score) > 0)
-        return {
+      if (
+        cliff &&
+        benefit > (strongest?.benefit ?? 0) &&
+        sign(actor) * (line.score - saved.score) > 0
+      )
+        strongest = {
           champion: m.champion,
           role: m.role,
           alternative: alt.name,
@@ -362,7 +381,7 @@ export function solve(state: FearlessState, data: Dataset, review = false) {
           benefit,
         };
     }
-    return null;
+    return strongest;
   }
   const branches = (state.turn === 20 ? [] : choices(root, 6))
     .map((move, i) => {
@@ -380,7 +399,13 @@ export function solve(state: FearlessState, data: Dataset, review = false) {
       };
     })
     .sort((a, b) => sign(actor) * (b.line.score - a.line.score));
-  const best = branches[0]?.line ?? baseline;
+  const best = branches[0]?.line ?? project(root);
+  // Compare against an uncommitted choice across the same searched lines.
+  const mean = (key: "immediate" | "future") =>
+    branches.length
+      ? branches.reduce((sum, b) => sum + b.line[key], 0) / branches.length
+      : best[key];
+  const baseline = { immediate: mean("immediate"), future: mean("future") };
   addNode("root", "Game " + state.currentGame, 0, best);
   const topRecommendations = branches.slice(0, 5).map(({ move, line, id }) => {
     const bait = trap(line);
@@ -394,11 +419,19 @@ export function solve(state: FearlessState, data: Dataset, review = false) {
       immediateDelta,
       futureDelta,
       delta: immediateDelta + futureDelta,
-      isPoisonPill: !!bait,
+      isPoisonPill: false,
       bait,
       projections: line.games,
     };
   });
+  const strongest = topRecommendations.reduce<
+    (typeof topRecommendations)[number] | undefined
+  >(
+    (best, m) =>
+      (m.bait?.benefit ?? 0) > (best?.bait?.benefit ?? 0) ? m : best,
+    undefined,
+  );
+  if (strongest) strongest.isPoisonPill = true;
   // Compare both comfort graphs immediately before and after the top move.
   const move = topRecommendations[0];
   const after = new Set(root.used);
@@ -431,7 +464,7 @@ export function solve(state: FearlessState, data: Dataset, review = false) {
     projections: best.games,
     seriesEval: best.score,
     weights,
-    baseline: baseline.score,
+    baseline: baseline.immediate + baseline.future,
     topRecommendations,
     decisionTree: { nodes, edges },
   };

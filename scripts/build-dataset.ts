@@ -158,7 +158,10 @@ async function extract(row: Row) {
   };
 }
 export type Series = Awaited<ReturnType<typeof extract>>;
-const cached = process.argv.includes("--from-cache");
+const cached =
+  !demoOnly &&
+  (process.argv.includes("--from-cache") ||
+    (!index.length && existsSync("grid-data/raw.json")));
 const series: Series[] = cached
   ? JSON.parse(readFileSync("grid-data/raw.json", "utf8"))
   : [];
@@ -167,12 +170,19 @@ if (!cached && !demoOnly) {
     series.push(...(await Promise.all(index.slice(i, i + 4).map(extract))));
     if (i % 100 === 0) console.log("Read", series.length, "of", index.length);
   }
-  mkdirSync("grid-data", { recursive: true });
-  writeFileSync("grid-data/raw.json", JSON.stringify(series));
 }
 
+const raw = cached || demoOnly ? undefined : JSON.stringify(series);
 const data = aggregate(series);
-if (!demoOnly) writeFileSync("grid-data/games.json", JSON.stringify(series));
+if (!demoOnly) {
+  if (data.meta.source !== "GRID")
+    throw Error(
+      "No usable GRID games. Existing cache and dataset preserved. Check STL_DATA_DIR or run npm run dataset -- --from-cache.",
+    );
+  mkdirSync("grid-data", { recursive: true });
+  if (raw) writeFileSync("grid-data/raw.json", raw);
+  writeFileSync("grid-data/games.json", JSON.stringify(series));
+}
 mkdirSync("public/data", { recursive: true });
 const target = "public/data/pro-draft-data.json";
 writeFileSync(target + ".tmp", JSON.stringify(data));

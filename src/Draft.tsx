@@ -211,7 +211,9 @@ export default function Draft({
             <small>Move</small>
             <small>Projection</small>
             <small>Eval</small>
-            <small>Δ Eval</small>
+            <small title="Blue evaluation relative to the mean of all searched moves">
+              Δ Eval
+            </small>
           </div>
           {!r ? (
             <p>Analyzing draft…</p>
@@ -229,7 +231,7 @@ export default function Draft({
                   <Portrait name={m.champion} />
                   <b>{m.champion}</b>
                 </span>
-                {m.bait ? (
+                {m.isPoisonPill && m.bait ? (
                   <span
                     className="trap"
                     title={
@@ -243,8 +245,11 @@ export default function Draft({
                     }
                   >
                     <Pill size={14} />
-                    Bait {m.bait.champion} · G{m.bait.game} −
-                    {(m.bait.drop * 100).toFixed(2)} pp
+                    POISON PILL
+                    <span>
+                      {m.bait.champion} · G{m.bait.game} −
+                      {(m.bait.drop * 100).toFixed(2)} pp
+                    </span>
                   </span>
                 ) : (
                   <span className="muted">
@@ -254,7 +259,7 @@ export default function Draft({
                 <b className={m.seriesEval >= 0 ? "blue" : "red"}>
                   {signed(m.seriesEval)}
                 </b>
-                <span className="muted">{signed(m.delta, 3)}</span>
+                <span className="muted">{signed(m.delta, 4)}</span>
                 <ChevronRight size={14} />
               </button>
             ))

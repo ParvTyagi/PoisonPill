@@ -28,11 +28,11 @@ For a quick walkthrough without GRID, replace `npm run dataset` with `npm run da
 
 ## Architecture and scoring
 
-- **ETL** — `scripts/build-dataset.ts` streams Zstandard JSONL with Node’s native decoder and retains the last complete snapshot per feed session. Complete games with a winner and ten distinct picks contribute to the aggregates unless marked invalid or unfinished. Player history and champion preferences estimate missing roles. A missing ban stays uncounted. If no game qualifies, the output identifies itself as demo data.
+- **ETL** — `scripts/build-dataset.ts` streams Zstandard JSONL with Node’s native decoder and retains the last complete snapshot per feed session. Complete games with a winner and ten distinct picks contribute to the aggregates unless marked invalid or unfinished. Player history and champion preferences estimate missing roles. A missing ban stays uncounted. An empty import preserves existing data. Use `npm run dataset -- --from-cache` to rebuild from the local archive.
 - **Draft state** — `src/engine/fearlessState.ts` enforces the 20-turn order and shared series lockouts. The React and Vite client sends snapshots to a Web Worker. Request IDs prevent stale results from replacing the current analysis.
 - **Pool Collapse** — the most-played player per role supplies champion edges weighted by `(wins + 4) / (games + 8)`. Remove the strongest two or three remaining picks and measure the relative losses in best available weight and unique archetype coverage. The role score weights those losses 70% and 30%, respectively. Exhaustion scores 100. Team scores average the five roles.
-- **Minimax** — the beam considers up to six initial moves and two replies per turn through three plies. Blue maximizes and Red minimizes. Future games use greedy bans, a two-by-two opening pick search and greedy completion. The estimated Blue win rate is the logistic function of 1.6 times the difference in summed pick weights.
-- **Series Eval** — current value is `20 × (Blue win rate − 0.5)`. Future value is `0.7 × game value + 0.03 × (Red collapse − Blue collapse)`. A weighted average discounts each step by 0.85 and the neutral chance of reaching that game from the current score. Positive favors Blue. Move deltas compare with a greedy draft. These are heuristic estimates, not calibrated probabilities.
+- **Minimax** — the beam considers up to six initial moves and two replies per turn through three plies. Blue maximizes and Red minimizes. Future games use greedy bans, a two-by-two opening pick search and greedy completion. The estimated Blue win rate is the logistic function of 1.6 times the difference in summed pick weights plus a draft priority term. Priority uses each side?s best observed comfort above 0.5. Picks secure friendly comfort and deny enemy comfort, while bans deny both sides. Its weight starts at 0.25 and decreases linearly over 20 turns.
+- **Series Eval** — current value is `20 × (Blue win rate − 0.5)`. Future value is `0.7 × game value + 0.03 × (Red collapse − Blue collapse)`. A weighted average discounts each step by 0.85 and the neutral chance of reaching that game from the current score. Positive favors Blue. Move deltas compare with the mean evaluation of all searched root moves. The amber badge marks the largest verified future gain among displayed traps. These are heuristic estimates, not calibrated probabilities.
 - **Poison Pill** — compare a projected enemy comfort pick against its strongest unused same-role replacement while holding the other current moves fixed. A trap must improve both future and overall evaluation for the acting team and produce higher enemy collapse and lower enemy win probability in a later Game 3–5.
 - **Views** — React Flow displays worker branches. Recharts compares best remaining comfort weights. Scouting ranks available ban targets by games multiplied by smoothed win rate. Displayed ban percentages are global. Archetypes can overlap.
 
@@ -53,9 +53,9 @@ npm run test:browser
 npm run preview
 ~~~
 
-Vitest covers the engine, worker protocol and Copilot. The latency check measures synchronous solver time only. Browser checks require Google Chrome and a built app. They exercise three viewport sizes and save screenshots in ignored `grid-data/`. After a normal dataset build, `npm run verify` checks the local aggregate against its cache and synthetic fixtures.
+Vitest covers the engine, worker protocol and Copilot. The latency check measures synchronous solver time only. Browser checks require Google Chrome and a built app. They exercise four viewport sizes and save screenshots in ignored `grid-data/`. After a normal dataset build, `npm run verify` checks the local aggregate against its cache and synthetic fixtures.
 
-The Vercel build command generates **synthetic data only**. The local Vite middleware also exposes `GET /api/series?team=<team-id>` for local archive inspection. Keep local GRID servers and builds private.
+The Vercel build command generates **synthetic matches and statistics** for six named pro lineups. The local Vite middleware also exposes `GET /api/series?team=<team-id>` for local archive inspection. Keep local GRID servers and builds private.
 
 ## Development workflow
 
